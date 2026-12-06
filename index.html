@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Tabla Lessons</title>
+    <meta name="description" content="A searchable library of tabla lessons, PDFs and practice videos." />
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="gate" class="gate" hidden>
+      <div class="gate-card">
+        <div class="brand-mark" aria-hidden="true">ता</div>
+        <h1>Tabla Lessons</h1>
+        <p id="gateText">This library is private. Sign in with the Google account your teacher added.</p>
+        <button id="googleSignIn" class="btn btn-primary" type="button">Continue with Google</button>
+        <p id="gateError" class="gate-error" hidden></p>
+        <button id="gateSignOut" class="gate-link" type="button" hidden>Use another account</button>
+        <p class="gate-foot">Access is granted by your teacher. You must sign in with the Google account they know.</p>
+      </div>
+    </div>
+
+    <div id="app" class="app">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="Open lesson list" aria-expanded="false">
+          <span></span><span></span><span></span>
+        </button>
+
+        <a class="brand" href="#/" aria-label="Tabla Lessons home">
+          <span class="brand-mark" aria-hidden="true">ता</span>
+          <span class="brand-text"><strong>Tabla Lessons</strong><small>practice library</small></span>
+        </a>
+
+        <div class="searchbox">
+          <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input
+            id="search"
+            type="search"
+            placeholder="Search taals, bols, topics…"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-label="Search lessons"
+          />
+          <kbd class="search-kbd">Ctrl K</kbd>
+        </div>
+
+        <div class="top-actions">
+          <button id="userBadge" class="user-badge" type="button" hidden></button>
+          <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch colour theme" title="Switch colour theme">
+            <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.2"></circle>
+              <path d="M12 2v2.4M12 19.6V22M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2 12h2.4M19.6 12H22M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"></path>
+            </svg>
+            <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.5 14.5A8.6 8.6 0 0 1 9.5 3.5a8.6 8.6 0 1 0 11 11Z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="shell">
+        <aside id="sidebar" class="sidebar" aria-label="Lessons">
+          <div class="sidebar-scroll">
+            <div id="staffNav" class="staff-nav" hidden></div>
+          <div id="filters" class="filters"></div>
+            <div class="sidebar-label">
+              <span>Lessons</span>
+              <span id="lessonCount" class="count"></span>
+            </div>
+            <nav id="lessonList" class="lesson-list"></nav>
+          </div>
+          <div id="sidebarFoot" class="sidebar-foot"></div>
+        </aside>
+
+        <div id="scrim" class="scrim" hidden></div>
+        <main id="main" class="main" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

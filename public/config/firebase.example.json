@@ -1,0 +1,7 @@
+{
+  "apiKey": "demo-api-key",
+  "authDomain": "demo-tabla-lessons.firebaseapp.com",
+  "projectId": "demo-tabla-lessons",
+  "appId": "1:000000000000:web:demo",
+  "useEmulators": true
+}

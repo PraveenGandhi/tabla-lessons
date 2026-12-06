@@ -1,0 +1,16 @@
+node_modules/
+dist/
+scripts/.cache/
+.DS_Store
+*.log
+.idea/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+
+public/config/firebase.json
+
+drive-links.json
+public/lessons/
+public/data/
