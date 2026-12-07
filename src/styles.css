@@ -1598,6 +1598,27 @@ code {
   }
 }
 
+/* Phone landscape: the width exceeds the mobile breakpoint, but Drive still
+   receives a narrow touch viewport and breaks its control icons. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 620px) {
+  .video-frame {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+  }
+
+  .video-frame iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 200%;
+    height: 200%;
+    max-width: none;
+    transform: scale(0.5);
+    transform-origin: 0 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
