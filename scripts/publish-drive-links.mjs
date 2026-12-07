@@ -94,8 +94,14 @@ if (!apply) {
 
 const cliConfigPath = path.join(os.homedir(), '.config/configstore/firebase-tools.json');
 const cli = JSON.parse(fs.readFileSync(cliConfigPath, 'utf8'));
-const clientId = '563584335869-fgrhgmd47bqnekij5i8b5pr03ho849e6.apps.googleusercontent.com';
-const clientSecret = 'j9iVZfS8kkCEFUPaAeJV0sAi';
+const clientId = process.env.FIREBASE_CLI_CLIENT_ID;
+const clientSecret = process.env.FIREBASE_CLI_CLIENT_SECRET;
+if (!clientId || !clientSecret) {
+  console.error(
+    'Set FIREBASE_CLI_CLIENT_ID and FIREBASE_CLI_CLIENT_SECRET, or use scripts/publish-drive-videos.mjs with a service account.',
+  );
+  process.exit(1);
+}
 let token = cli.tokens?.access_token;
 let expiresAt = Number(cli.tokens?.expires_at ?? 0);
 
