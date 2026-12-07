@@ -23,6 +23,8 @@ function stripStaticContent(): Plugin {
 export default defineConfig({
   base: './',
   server: { host: true },
+  // The admin app keeps Eta .html templates in server/; they are not Vite entries.
+  optimizeDeps: { entries: ['index.html'] },
   build: { target: 'es2022' },
   plugins: [stripStaticContent()],
 });
