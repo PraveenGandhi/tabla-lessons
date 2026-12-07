@@ -1552,7 +1552,22 @@ code {
   }
 
   .video-frame {
+    position: relative;
+    overflow: hidden;
     aspect-ratio: 4 / 3;
+  }
+
+  /* Drive's embedded player mis-renders its controls in a mobile viewport.
+     Render the iframe at a desktop-sized viewport and scale it back down. */
+  .video-frame iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 200%;
+    height: 200%;
+    max-width: none;
+    transform: scale(0.5);
+    transform-origin: 0 0;
   }
 
   .viewer-bar {
