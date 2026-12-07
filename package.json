@@ -7,20 +7,36 @@
   "scripts": {
     "index": "node scripts/build-index.mjs",
     "import": "node scripts/import-lesson.mjs",
+    "admin": "tsx server/index.ts",
+    "admin:dev": "tsx watch server/index.ts",
+    "typecheck:server": "tsc --noEmit -p tsconfig.server.json",
     "dev": "node scripts/build-index.mjs && vite --host",
     "build": "node scripts/build-index.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "serve": "npm run build && npm run preview",
     "emulators": "npx --yes firebase-tools@latest emulators:start --project demo-tabla-lessons",
     "rules:check": "npx --yes firebase-tools@latest emulators:exec --only firestore --project demo-tabla-lessons \"echo rules-ok\"",
-    "seed": "node scripts/seed-firestore.mjs"
+    "seed": "node scripts/seed-firestore.mjs",
+    "drive:token": "node scripts/drive-token.mjs",
+    "stage:drive": "node scripts/stage-drive-upload.mjs",
+    "publish:videos": "node scripts/publish-drive-videos.mjs"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "alpinejs": "^3.17.6",
+    "eta": "^4.6.1",
     "firebase": "^13.4.0",
-    "pdfjs-dist": "^6.5.438"
+    "googleapis": "^191.0.0",
+    "hono": "^4.13.23",
+    "pdfjs-dist": "^6.5.438",
+    "quill": "^2.0.3",
+    "unpoly": "^3.15.0"
   },
   "devDependencies": {
+    "@types/alpinejs": "^3.17.0",
+    "@types/node": "^26.6.11",
     "firebase-admin": "^14.5.1",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
   }

@@ -14,3 +14,9 @@ public/config/firebase.json
 drive-links.json
 public/lessons/
 public/data/
+
+# local admin secrets
+.env
+.env.local
+server/.env
+server/.env.local

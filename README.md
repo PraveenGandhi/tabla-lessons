@@ -109,15 +109,23 @@ page and the student sees a waiting screen.
 - Paste the Drive file link into the lesson in `#/manage`.
 - Firestore stores the link, metadata, and page text; the app embeds
   `drive.google.com/file/d/<id>/preview`.
+
 - **`maxLesson` hides the lesson in the app, but it does not grant or revoke Drive access.**
   When lowering a limit or suspending a student, unshare the Drive items manually.
+
+The local rclone staging, upload, link generation, and Firestore publish plan are in
+[`docs/drive-upload.md`](docs/drive-upload.md).
 
 Use one folder per lesson. Then “grant lesson 12” means sharing folder 12; “revoke” means removing
 that share. Google Groups per lesson can reduce the clicking.
 
-Use the **same Google account** for Firebase login and Drive sharing. The Drive iframe uses the
-browser's Google session, not the Firebase token. If the browser has several Google accounts, the
-preview may show the wrong one; “Open in Drive” lets the student choose.
+The Firebase Admin account and the Drive folder owner may be **different Google accounts**.
+Drive ADC/OAuth belongs to the account that owns the lesson folders; the service-account key
+belongs to the Firebase project.
+
+Use the **same Google account for Firebase login and Drive sharing** for each student. The Drive
+iframe uses the browser's Google session, not the Firebase token. If the browser has several
+Google accounts, the preview may show the wrong one; “Open in Drive” lets the student choose.
 
 ### How files and metadata are protected
 

@@ -61,6 +61,7 @@ export function docToLesson(id: string, data: DocumentData): Lesson {
     pdf: '',
     pageCount: asNumber(data.pageCount),
     pages: asArray(data.pages),
+    practicePages: asArray(data.practicePages),
     videos: mapVideos(data.videos),
     source: 'firebase',
     published: data.published === true,
@@ -103,6 +104,27 @@ export function subscribeLessons(
     (snapshot) => callback(snapshotToLessons(snapshot).sort((a, b) => a.number - b.number)),
     (error) => onError?.(error),
   );
+}
+
+const pageImageCache = new Map<string, string[]>();
+
+export async function loadLessonPageImages(db: Firestore, lesson: Lesson): Promise<string[]> {
+  const key = `${lesson.id}:${lesson.updatedAt ?? 0}`;
+  const cached = pageImageCache.get(key);
+  if (cached) return cached;
+
+  const snapshot = await getDocs(
+    query(collection(db, 'lessons', lesson.id, 'pageImages'), orderBy('n')),
+  );
+  const urls = snapshot.docs
+    .map((item) => {
+      const data = item.data();
+      const base64 = String(data.data ?? '');
+      return base64 ? `data:${String(data.mime ?? 'image/png')};base64,${base64}` : '';
+    })
+    .filter(Boolean);
+  pageImageCache.set(key, urls);
+  return urls;
 }
 
 export function subscribeUsers(

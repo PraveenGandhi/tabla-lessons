@@ -23,7 +23,7 @@
     </div>
 
     <div id="app" class="app">
-      <header class="topbar">
+      <header class="topbar" x-data>
         <button id="menuBtn" class="icon-btn menu-btn" type="button" aria-label="Open lesson list" aria-expanded="false">
           <span></span><span></span><span></span>
         </button>
@@ -51,7 +51,16 @@
         </div>
 
         <div class="top-actions">
-          <button id="userBadge" class="user-badge" type="button" hidden></button>
+          <button
+            id="userBadge"
+            class="user-badge"
+            type="button"
+            x-cloak
+            x-show="$store.chrome && $store.chrome.hasUser"
+            x-text="$store.chrome ? $store.chrome.userLabel : ''"
+            :title="$store.chrome ? $store.chrome.userTitle : ''"
+            @click="$store.chrome && $store.chrome.signOut()"
+          ></button>
           <button id="themeBtn" class="icon-btn" type="button" aria-label="Switch colour theme" title="Switch colour theme">
             <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="4.2"></circle>
@@ -65,23 +74,31 @@
       </header>
 
       <div class="shell">
-        <aside id="sidebar" class="sidebar" aria-label="Lessons">
-          <div class="sidebar-scroll">
-            <div id="staffNav" class="staff-nav" hidden></div>
-          <div id="filters" class="filters"></div>
-            <div class="sidebar-label">
-              <span>Lessons</span>
-              <span id="lessonCount" class="count"></span>
-            </div>
-            <nav id="lessonList" class="lesson-list"></nav>
-          </div>
-          <div id="sidebarFoot" class="sidebar-foot"></div>
-        </aside>
+        <aside id="sidebar" class="sidebar" aria-label="Lessons"></aside>
 
         <div id="scrim" class="scrim" hidden></div>
         <main id="main" class="main" tabindex="-1"></main>
       </div>
     </div>
+
+    <dialog id="appDialog" class="app-dialog" aria-labelledby="appDialogTitle">
+      <form method="dialog" class="app-dialog-form">
+        <div class="app-dialog-copy">
+          <p class="eyebrow" data-dialog-kicker hidden></p>
+          <h2 id="appDialogTitle" data-dialog-title>Confirm</h2>
+          <p data-dialog-message></p>
+        </div>
+        <label class="app-dialog-field" data-dialog-field hidden>
+          <span data-dialog-label>Value</span>
+          <input data-dialog-input />
+        </label>
+        <div class="app-dialog-actions">
+          <button class="btn" type="button" data-dialog-cancel>Cancel</button>
+          <button class="btn btn-primary" type="submit" value="confirm" data-dialog-confirm>Confirm</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>

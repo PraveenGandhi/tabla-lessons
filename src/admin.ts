@@ -1,4 +1,8 @@
 import { serverTimestamp } from 'firebase/firestore';
+import { mountAlpinePage } from './alpine';
+import { adminConsoleUrl } from './config';
+import Quill from 'quill';
+import 'quill/dist/quill.snow.css';
 import type { FirebaseSession } from './firebase';
 import {
   deleteLesson,
@@ -10,8 +14,21 @@ import {
 } from './firestore';
 import { driveId, parseVideoLines, videosText } from './media';
 import { extractPdfPages } from './pdf';
+import { plainTextToHtml, richHtmlToText, sanitizeRichHtml } from './rich';
 import type { Lesson, Profile, Role } from './types';
 import { escapeHtml, plural } from './util';
+import { confirmDialog, promptDialog, showToast } from './ui';
+import peopleTemplate from './pages/admin-people.html?raw';
+import manageTemplate from './pages/admin-manage.html?raw';
+
+const RICH_TOOLBAR = [
+  [{ header: [1, 2, 3, false] }],
+  ['bold', 'italic', 'underline', 'strike'],
+  [{ list: 'ordered' }, { list: 'bullet' }],
+  [{ align: [] }],
+  [{ size: ['small', false, 'large', 'huge'] }],
+  ['clean'],
+];
 
 const ROLE_LABELS: Record<Role, string> = {
   admin: 'Admin',
@@ -30,9 +47,6 @@ function padId(number: number): string {
   return String(number).padStart(4, '0');
 }
 
-function statusBadge(profile: Profile): string {
-  return `<span class="status-badge status-${profile.status}">${profile.status}</span>`;
-}
 
 export class AdminUI {
   private usersUnsub: (() => void) | null = null;
@@ -40,6 +54,9 @@ export class AdminUI {
   private lessons: Lesson[] = [];
   private editingId: string | null | undefined = undefined;
   private busy = false;
+  private quill: Quill | null = null;
+  private richPages: string[] = [];
+  private richIndex = 0;
 
   constructor(
     private readonly root: HTMLElement,
@@ -50,6 +67,9 @@ export class AdminUI {
   dispose(): void {
     this.usersUnsub?.();
     this.usersUnsub = null;
+    this.quill = null;
+    this.richPages = [];
+    this.richIndex = 0;
     this.root.onclick = null;
     this.root.onchange = null;
     this.root.onsubmit = null;
@@ -84,87 +104,37 @@ export class AdminUI {
     });
     const published = this.getStaffLessons().filter((lesson) => lesson.published !== false);
     const defaultAccess = published.length ? Math.max(...published.map((lesson) => lesson.number)) : 0;
+    const roleOptions = (Object.keys(ROLE_LABELS) as Role[]).map((role) => ({
+      value: role,
+      label: ROLE_LABELS[role],
+    }));
+    const view = {
+      pending: pending.map((user) => this.personView(user, roleOptions)),
+      users: sorted.map((user) => this.personView(user, roleOptions)),
+      pendingCount: plural(pending.length, 'request'),
+      accountCount: plural(this.users.length, 'account'),
+      defaultAccess,
+    };
+    mountAlpinePage(this.root, 'people', view, peopleTemplate);
+  }
 
-    this.root.innerHTML = `
-      <section class="admin">
-        <header class="admin-head">
-          <div>
-            <p class="eyebrow">Admin</p>
-            <h1>People</h1>
-            <p class="lede">Approve new students, set how far they can read, and manage roles.</p>
-          </div>
-          <button class="btn" type="button" data-admin="refresh">Refresh</button>
-        </header>
-
-        <section class="admin-card">
-          <div class="section-head">
-            <h2>Pending approvals</h2>
-            <span class="count">${plural(pending.length, 'request')}</span>
-          </div>
-          ${
-            pending.length
-              ? `<div class="pending-list">${pending
-                  .map(
-                    (user) => `
-                  <article class="pending-card">
-                    <div>
-                      <strong>${escapeHtml(user.displayName || user.email)}</strong>
-                      <p class="muted">${escapeHtml(user.email)}</p>
-                    </div>
-                    <div class="pending-actions">
-                      <button class="btn btn-primary" type="button" data-admin="approve" data-uid="${user.uid}" data-default="${defaultAccess}">Approve</button>
-                      <button class="btn" type="button" data-admin="reject" data-uid="${user.uid}">Reject</button>
-                    </div>
-                  </article>`,
-                  )
-                  .join('')}</div>`
-              : `<p class="muted empty-admin">No pending requests.</p>`
-          }
-        </section>
-
-        <section class="admin-card">
-          <div class="section-head">
-            <h2>All accounts</h2>
-            <span class="count">${plural(this.users.length, 'account')}</span>
-          </div>
-          <div class="people-table">
-            <div class="people-row people-head">
-              <span>Account</span><span>Role</span><span>Status</span><span>Access</span><span></span>
-            </div>
-            ${sorted
-              .map((user) => {
-                const self = user.uid === this.session.profile.uid;
-                return `
-                <div class="people-row${self ? ' is-self' : ''}">
-                  <span class="people-id">
-                    <strong>${escapeHtml(user.displayName || 'Unnamed')}</strong>
-                    <small>${escapeHtml(user.email)}</small>
-                  </span>
-                  <span>
-                    <select class="role-select" data-admin="role" data-uid="${user.uid}" ${self ? 'disabled' : ''} aria-label="Role for ${escapeHtml(user.email)}">
-                      ${(Object.keys(ROLE_LABELS) as Role[])
-                        .map((role) => `<option value="${role}" ${user.role === role ? 'selected' : ''}>${ROLE_LABELS[role]}</option>`)
-                        .join('')}
-                    </select>
-                  </span>
-                  <span>${statusBadge(user)}</span>
-                  <span class="access-cell">${user.role === 'student' ? `through lesson ${user.access.maxLesson}` : 'all lessons'}</span>
-                  <span class="row-actions">
-                    <button class="link-btn" type="button" data-admin="access" data-uid="${user.uid}" data-default="${user.access.maxLesson}">Set access</button>
-                    ${
-                      self
-                        ? ''
-                        : user.status === 'active'
-                          ? `<button class="link-btn danger" type="button" data-admin="suspend" data-uid="${user.uid}">Suspend</button>`
-                          : `<button class="link-btn" type="button" data-admin="activate" data-uid="${user.uid}">Activate</button>`
-                    }
-                  </span>
-                </div>`;
-              })
-              .join('')}
-          </div>
-        </section>
-      </section>`;
+  private personView(
+    user: Profile,
+    roleOptions: { value: string; label: string }[],
+  ) {
+    return {
+      uid: user.uid,
+      name: user.displayName || user.email || 'Unnamed',
+      email: user.email,
+      role: user.role,
+      status: user.status,
+      statusLabel: user.status,
+      statusClass: `status-badge status-${user.status}`,
+      self: user.uid === this.session.profile.uid,
+      accessLabel: user.role === 'student' ? `through lesson ${user.access.maxLesson}` : 'all lessons',
+      maxLesson: user.access.maxLesson,
+      roleOptions,
+    };
   }
 
   private async onPeopleChange(event: Event): Promise<void> {
@@ -175,16 +145,26 @@ export class AdminUI {
     if (!uid || !user) return;
     const role = select.value as Role;
     if (role === user.role) return;
-    if (!window.confirm(`Change ${user.email} to ${ROLE_LABELS[role]}?`)) {
+
+    const name = user.displayName || user.email;
+    const confirmed = await confirmDialog({
+      kicker: 'People',
+      title: `Change ${name} to ${ROLE_LABELS[role]}?`,
+      message: 'This changes what they can see and manage in the app.',
+      confirmLabel: `Change to ${ROLE_LABELS[role]}`,
+      tone: role === 'admin' ? 'danger' : 'default',
+    });
+    if (!confirmed) {
       select.value = user.role;
       return;
     }
     try {
       await updateProfileFields(this.session.db, uid, { role });
+      showToast(`${name} is now ${ROLE_LABELS[role]}.`, 'success');
     } catch (error) {
       console.error(error);
       select.value = user.role;
-      window.alert(`Could not change the role: ${(error as Error).message}`);
+      showToast(`Could not change the role: ${(error as Error).message}`, 'error');
     }
   }
 
@@ -193,6 +173,10 @@ export class AdminUI {
     if (!target) return;
     const action = target.dataset.admin;
     const uid = target.dataset.uid;
+    if (action === 'sharing') {
+      window.open(`${adminConsoleUrl()}/admin/sharing`, '_blank', 'noopener');
+      return;
+    }
     if (action === 'refresh') {
       this.renderPeople();
       return;
@@ -201,17 +185,26 @@ export class AdminUI {
 
     const user = this.users.find((item) => item.uid === uid);
     if (!user) return;
+    const name = user.displayName || user.email;
 
     try {
       if (action === 'approve') {
-        const value = window.prompt(
-          `Approve ${user.email}.\nAccess through which lesson number?`,
-          target.dataset.default || '1',
-        );
+        const value = await promptDialog({
+          kicker: 'Pending student',
+          title: `Approve ${name}?`,
+          message: 'They will be able to open lessons up to this number.',
+          confirmLabel: 'Approve',
+          field: {
+            label: 'Highest lesson number',
+            type: 'number',
+            value: target.dataset.default || '1',
+            min: 0,
+          },
+        });
         if (value == null) return;
         const maxLesson = Number(value);
         if (!Number.isFinite(maxLesson) || maxLesson < 0) {
-          window.alert('Enter a lesson number, 0 or greater.');
+          showToast('Enter a lesson number, 0 or greater.', 'error');
           return;
         }
         await updateProfileFields(this.session.db, uid, {
@@ -220,32 +213,59 @@ export class AdminUI {
           approvedAt: serverTimestamp(),
           approvedBy: this.session.profile.uid,
         });
+        showToast(`${name} approved through lesson ${Math.floor(maxLesson)}.`, 'success');
       } else if (action === 'reject') {
-        if (!window.confirm(`Reject ${user.email}? They will not be able to open lessons.`)) return;
+        const confirmed = await confirmDialog({
+          kicker: 'Pending student',
+          title: `Reject ${name}?`,
+          message: 'They will not be able to open lessons. You can approve them later.',
+          confirmLabel: 'Reject',
+          tone: 'danger',
+        });
+        if (!confirmed) return;
         await updateProfileFields(this.session.db, uid, { status: 'rejected' });
+        showToast(`${name} rejected.`, 'success');
       } else if (action === 'access') {
-        const value = window.prompt(
-          `How far can ${user.email} read? Set the highest lesson number.`,
-          target.dataset.default || '0',
-        );
+        const value = await promptDialog({
+          kicker: 'Lesson access',
+          title: `Set access for ${name}`,
+          message: 'This is the highest lesson number they can read.',
+          confirmLabel: 'Save access',
+          field: {
+            label: 'Highest lesson number',
+            type: 'number',
+            value: target.dataset.default || '0',
+            min: 0,
+          },
+        });
         if (value == null) return;
         const maxLesson = Number(value);
         if (!Number.isFinite(maxLesson) || maxLesson < 0) {
-          window.alert('Enter a lesson number, 0 or greater.');
+          showToast('Enter a lesson number, 0 or greater.', 'error');
           return;
         }
         await updateProfileFields(this.session.db, uid, {
           access: { maxLesson: Math.floor(maxLesson) },
         });
+        showToast(`${name} can read through lesson ${Math.floor(maxLesson)}.`, 'success');
       } else if (action === 'suspend') {
-        if (!window.confirm(`Suspend ${user.email}?`)) return;
+        const confirmed = await confirmDialog({
+          kicker: 'Student access',
+          title: `Suspend ${name}?`,
+          message: 'They will be blocked from the app until reactivated. Drive shares must be removed separately.',
+          confirmLabel: 'Suspend',
+          tone: 'danger',
+        });
+        if (!confirmed) return;
         await updateProfileFields(this.session.db, uid, { status: 'suspended' });
+        showToast(`${name} suspended.`, 'success');
       } else if (action === 'activate') {
         await updateProfileFields(this.session.db, uid, { status: 'active' });
+        showToast(`${name} reactivated.`, 'success');
       }
     } catch (error) {
       console.error(error);
-      window.alert(`Could not update ${user.email}: ${(error as Error).message}`);
+      showToast(`Could not update ${name}: ${(error as Error).message}`, 'error');
     }
   }
 
@@ -271,119 +291,113 @@ export class AdminUI {
         ? null
         : this.lessons.find((lesson) => lesson.id === this.editingId) ?? null;
     const showEditor = this.editingId !== undefined;
-
-    this.root.innerHTML = `
-      <section class="admin">
-        <header class="admin-head">
-          <div>
-            <p class="eyebrow">Teacher tools</p>
-            <h1>Lessons</h1>
-            <p class="lede">Link a Google Drive PDF, write the metadata, and publish when it is ready.</p>
-          </div>
-          <button class="btn btn-primary" type="button" data-admin="new">New lesson</button>
-        </header>
-
-        ${showEditor ? this.editorHtml(editing) : ''}
-
-        <section class="admin-card">
-          <div class="section-head">
-            <h2>Repository</h2>
-            <span class="count">${plural(this.lessons.length, 'lesson')}</span>
-          </div>
-          ${
-            this.lessons.length
-              ? `<div class="manage-list">${this.lessons
-                  .map(
-                    (lesson) => `
-                  <article class="manage-row">
-                    <span class="manage-num">${String(lesson.number).padStart(2, '0')}</span>
-                    <span class="manage-main">
-                      <strong>${escapeHtml(lesson.title)}</strong>
-                      <small>
-                        ${lesson.published === false ? '<span class="draft-badge">draft</span>' : 'published'}
-                        · ${plural(lesson.pageCount, 'page')}
-                        · ${lesson.driveUrl ? 'Drive linked' : 'no Drive link'}
-                        · ${plural(lesson.videos.length, 'video')}
-                      </small>
-                    </span>
-                    <span class="manage-actions">
-                      <button class="link-btn" type="button" data-admin="edit" data-id="${lesson.id}">Edit</button>
-                      <button class="link-btn" type="button" data-admin="publish" data-id="${lesson.id}">${lesson.published === false ? 'Publish' : 'Unpublish'}</button>
-                      <button class="link-btn danger" type="button" data-admin="delete" data-id="${lesson.id}">Delete</button>
-                    </span>
-                  </article>`,
-                  )
-                  .join('')}</div>`
-              : `<p class="muted empty-admin">No lessons yet. Create the first one.</p>`
-          }
-        </section>
-      </section>`;
+    const editor = {
+      id: editing?.id ?? '',
+      number: editing?.number ?? '',
+      date: editing?.date ?? '',
+      title: editing?.title ?? '',
+      titleHi: editing?.titleHi ?? '',
+      taal: editing?.taal.join(', ') ?? '',
+      topics: editing?.topics.join(', ') ?? '',
+      tags: editing?.tags.join(', ') ?? '',
+      keywords: editing?.keywords.join(', ') ?? '',
+      aka: editing?.aka.join(', ') ?? '',
+      summary: editing?.summary ?? '',
+      notes: editing?.notes ?? '',
+      driveUrl: editing?.driveUrl ?? '',
+      videos: videosText(editing?.videos ?? []),
+      published: editing ? editing.published !== false : true,
+    };
+    const lessons = this.lessons.map((lesson) => ({
+      id: lesson.id,
+      number: String(lesson.number).padStart(2, '0'),
+      title: lesson.title,
+      draft: lesson.published === false,
+      pageLabel: plural(lesson.pageCount, 'page'),
+      driveLabel: lesson.driveUrl ? 'Drive linked' : 'no Drive link',
+      videoLabel: plural(lesson.videos.length, 'video'),
+      publishLabel: lesson.published === false ? 'Publish' : 'Unpublish',
+    }));
+    mountAlpinePage(this.root, 'manage', {
+      showEditor,
+      editing: editing !== null,
+      editor,
+      lessons,
+      count: plural(this.lessons.length, 'lesson'),
+    }, manageTemplate);
+    if (showEditor) this.initRichEditor(editing);
   }
 
-  private editorHtml(lesson: Lesson | null): string {
-    const editing = lesson !== null;
-    return `
-      <form id="lessonForm" class="lesson-editor admin-card" data-id="${lesson?.id ?? ''}">
-        <div class="section-head">
-          <h2>${editing ? `Edit lesson ${lesson.number}` : 'New lesson'}</h2>
-          <button class="link-btn" type="button" data-admin="cancel">Cancel</button>
-        </div>
+  private initRichEditor(lesson: Lesson | null): void {
+    const editor = this.root.querySelector<HTMLElement>('[data-rich-editor]');
+    if (!editor) return;
 
-        <div class="form-grid">
-          <label class="form-field"><span>Number</span>
-            <input name="number" type="number" min="0" step="1" required value="${lesson?.number ?? ''}" />
-          </label>
-          <label class="form-field"><span>Date</span>
-            <input name="date" type="date" value="${escapeHtml(lesson?.date ?? '')}" />
-          </label>
-          <label class="form-field span-2"><span>Title</span>
-            <input name="title" type="text" required value="${escapeHtml(lesson?.title ?? '')}" />
-          </label>
-          <label class="form-field"><span>Hindi title</span>
-            <input name="titleHi" type="text" value="${escapeHtml(lesson?.titleHi ?? '')}" />
-          </label>
-          <label class="form-field"><span>Taal (comma separated)</span>
-            <input name="taal" type="text" value="${escapeHtml(lesson?.taal.join(', ') ?? '')}" />
-          </label>
-          <label class="form-field"><span>Topics</span>
-            <input name="topics" type="text" value="${escapeHtml(lesson?.topics.join(', ') ?? '')}" />
-          </label>
-          <label class="form-field"><span>Tags</span>
-            <input name="tags" type="text" value="${escapeHtml(lesson?.tags.join(', ') ?? '')}" />
-          </label>
-          <label class="form-field"><span>Search keywords</span>
-            <input name="keywords" type="text" value="${escapeHtml(lesson?.keywords.join(', ') ?? '')}" />
-          </label>
-          <label class="form-field"><span>Alternate names</span>
-            <input name="aka" type="text" value="${escapeHtml(lesson?.aka.join(', ') ?? '')}" />
-          </label>
-          <label class="form-field span-2"><span>Summary</span>
-            <textarea name="summary" rows="2">${escapeHtml(lesson?.summary ?? '')}</textarea>
-          </label>
-          <label class="form-field span-2"><span>Practice notes</span>
-            <textarea name="notes" rows="4">${escapeHtml(lesson?.notes ?? '')}</textarea>
-          </label>
-          <label class="form-field span-2"><span>Google Drive file link</span>
-            <input name="driveUrl" type="url" value="${escapeHtml(lesson?.driveUrl ?? '')}" placeholder="https://drive.google.com/file/d/FILE_ID/view" />
-            <small class="muted">Upload the PDF to Drive first. Share the file or a per-lesson folder with each student's Google address; this app does not change Drive sharing.</small>
-          </label>
-          <label class="form-field span-2"><span>PDF for search text (optional, not stored)</span>
-            <input name="pdf" type="file" accept="application/pdf" />
-            <small class="muted">${editing ? 'Leave empty to keep the existing page text. ' : ''}Read once with pdf.js to build search, then discarded. The Drive file remains the source.</small>
-          </label>
-          <label class="form-field span-2"><span>Videos — one per line: <code>Title | URL</code></span>
-            <textarea name="videos" rows="3" placeholder="Practice clip | https://drive.google.com/file/d/FILE_ID/view">${escapeHtml(videosText(lesson?.videos ?? []))}</textarea>
-            <small class="muted">Drive clips are access-controlled by Google sharing, not by this app.</small>
-          </label>
-          <label class="switch span-2"><input name="published" type="checkbox" ${lesson?.published === false || !editing ? '' : 'checked'} /> <span>Published</span></label>
-        </div>
+    this.quill = null;
+    this.richIndex = 0;
+    const source = lesson?.practicePages?.length
+      ? lesson.practicePages
+      : (lesson?.pages ?? []).map(plainTextToHtml);
+    this.richPages = source.length ? source : ['<p><br></p>'];
 
-        <p id="editorError" class="form-error" hidden></p>
-        <div class="editor-actions">
-          <button class="btn btn-primary" type="submit">${editing ? 'Save lesson' : 'Create lesson'}</button>
-          <button class="btn" type="button" data-admin="cancel">Cancel</button>
-        </div>
-      </form>`;
+    this.quill = new Quill(editor, {
+      theme: 'snow',
+      modules: { toolbar: RICH_TOOLBAR },
+      placeholder: 'Clean up the extracted lesson text…',
+    });
+    this.quill.on('text-change', () => {
+      if (this.quill) this.richPages[this.richIndex] = this.quill.root.innerHTML;
+    });
+
+    this.root.querySelectorAll<HTMLButtonElement>('.ql-toolbar button').forEach((button) => {
+      button.type = 'button';
+    });
+
+    const tabs = this.root.querySelector<HTMLElement>('[data-rich-pages]');
+    tabs?.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-rich-page]');
+      if (!button) return;
+      const index = Number(button.dataset.richPage);
+      if (Number.isInteger(index)) this.loadRichPage(index);
+    });
+
+    this.root.querySelector('[data-rich-add]')?.addEventListener('click', () => {
+      this.syncRich();
+      this.richPages.push('<p><br></p>');
+      this.loadRichPage(this.richPages.length - 1);
+    });
+    this.root.querySelector('[data-rich-remove]')?.addEventListener('click', () => {
+      if (this.richPages.length <= 1) return;
+      this.syncRich();
+      this.richPages.splice(this.richIndex, 1);
+      this.loadRichPage(Math.min(this.richIndex, this.richPages.length - 1));
+    });
+
+    this.loadRichPage(0, false);
+  }
+
+  private syncRich(): void {
+    if (this.quill) this.richPages[this.richIndex] = this.quill.root.innerHTML;
+  }
+
+  private loadRichPage(index: number, sync = true): void {
+    if (sync) this.syncRich();
+    this.richIndex = Math.max(0, Math.min(index, this.richPages.length - 1));
+    this.quill?.clipboard.dangerouslyPasteHTML(
+      this.richPages[this.richIndex] || '<p><br></p>',
+      'silent',
+    );
+    this.renderRichTabs();
+  }
+
+  private renderRichTabs(): void {
+    const tabs = this.root.querySelector<HTMLElement>('[data-rich-pages]');
+    if (!tabs) return;
+    tabs.innerHTML = this.richPages
+      .map(
+        (_, index) =>
+          `<button class="rich-page-tab${index === this.richIndex ? ' is-active' : ''}" type="button" data-rich-page="${index}">Page ${index + 1}</button>`,
+      )
+      .join('');
   }
 
   private async onManageClick(event: MouseEvent): Promise<void> {
@@ -407,7 +421,7 @@ export class AdminUI {
       const lesson = this.lessons.find((item) => item.id === id);
       if (!id || !lesson) return;
       if (lesson.published === false && !lesson.driveUrl) {
-        window.alert('Add a Google Drive file link before publishing this lesson.');
+        showToast('Add a Google Drive file link before publishing this lesson.', 'error');
         return;
       }
       try {
@@ -417,22 +431,36 @@ export class AdminUI {
           updatedBy: this.session.profile.uid,
         });
         await this.refreshManage();
+        showToast(
+          lesson.published === false
+            ? `Published lesson ${lesson.number}.`
+            : `Unpublished lesson ${lesson.number}.`,
+          'success',
+        );
       } catch (error) {
         console.error(error);
-        window.alert((error as Error).message);
+        showToast((error as Error).message, 'error');
       }
     } else if (action === 'delete') {
       const id = target.dataset.id;
       const lesson = this.lessons.find((item) => item.id === id);
       if (!id || !lesson) return;
-      if (!window.confirm(`Delete lesson ${lesson.number} — ${lesson.title}? This cannot be undone.`)) return;
+      const confirmed = await confirmDialog({
+        kicker: 'Delete lesson',
+        title: `Delete lesson ${lesson.number}?`,
+        message: `${lesson.title} and its links will be removed from the app. This cannot be undone.`,
+        confirmLabel: 'Delete lesson',
+        tone: 'danger',
+      });
+      if (!confirmed) return;
       try {
         await deleteLesson(this.session.db, id);
         if (this.editingId === id) this.editingId = undefined;
         await this.refreshManage();
+        showToast(`Deleted lesson ${lesson.number}.`, 'success');
       } catch (error) {
         console.error(error);
-        window.alert((error as Error).message);
+        showToast((error as Error).message, 'error');
       }
     }
   }
@@ -442,6 +470,8 @@ export class AdminUI {
     if (form.id !== 'lessonForm') return;
     event.preventDefault();
     if (this.busy) return;
+    this.syncRich();
+
 
     const errorNode = form.querySelector<HTMLElement>('#editorError');
     const showError = (message: string) => {
@@ -474,6 +504,7 @@ export class AdminUI {
 
     let pageCount: number;
     let pages: string[];
+    let practicePages: string[] = [];
 
     if (file) {
       if (file.size > 15 * 1024 * 1024) return showError('PDF is larger than 15 MB.');
@@ -482,18 +513,23 @@ export class AdminUI {
         const extracted = await extractPdfPages(bytes);
         pageCount = extracted.pageCount;
         pages = extracted.pages;
-        if (JSON.stringify(pages).length > 700_000) {
-          return showError('This PDF contains too much page text to store in one lesson document.');
-        }
+        practicePages = pages.map(plainTextToHtml);
       } catch {
         return showError('Could not read this PDF. Try another file.');
       }
-    } else if (existing) {
-      pageCount = existing.pageCount;
-      pages = existing.pages;
     } else {
-      pageCount = 0;
-      pages = [];
+      const rawRich = this.richPages.length
+        ? this.richPages
+        : existing?.practicePages?.length
+          ? existing.practicePages
+          : (existing?.pages ?? []).map(plainTextToHtml);
+      practicePages = (rawRich.length ? rawRich : ['<p><br></p>']).map(sanitizeRichHtml);
+      pages = practicePages.map(richHtmlToText);
+      pageCount = existing?.pageCount ?? practicePages.length;
+    }
+
+    if (JSON.stringify(practicePages).length > 700_000) {
+      return showError('The practice text is too long to store in one lesson document.');
     }
 
     this.busy = true;
@@ -521,6 +557,7 @@ export class AdminUI {
         driveUrl,
         pageCount,
         pages,
+        practicePages,
         updatedAt: serverTimestamp(),
         updatedBy: this.session.profile.uid,
       };

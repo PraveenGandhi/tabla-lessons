@@ -10,6 +10,9 @@ export interface FirebaseWebConfig {
 }
 
 export async function loadFirebaseConfig(): Promise<FirebaseWebConfig | null> {
+  // Local static verification: VITE_STATIC=1 npm run dev
+  if (import.meta.env.VITE_STATIC === '1') return null;
+
   let response: Response;
   try {
     response = await fetch(new URL('config/firebase.json', document.baseURI), { cache: 'no-store' });
@@ -29,4 +32,10 @@ export async function loadFirebaseConfig(): Promise<FirebaseWebConfig | null> {
   }
   if (!config.apiKey || !config.projectId) return null;
   return config;
+}
+
+/** Server-rendered sharing console URL. Set VITE_ADMIN_CONSOLE_URL in production. */
+export function adminConsoleUrl(): string {
+  const configured = (import.meta.env.VITE_ADMIN_CONSOLE_URL as string | undefined)?.trim();
+  return (configured || 'http://localhost:8787').replace(/\/+$/, '');
 }

@@ -1,0 +1,62 @@
+<section class="home" x-data x-cloak>
+  <template x-if="$store.home.empty">
+    <div class="home-body">
+      <div class="hero">
+        <p class="eyebrow">Practice library</p>
+        <h1>Your lessons,<br /><em>ready to search.</em></h1>
+        <p class="lede" x-html="$store.home.emptyBody"></p>
+        <div class="hero-actions" x-show="$store.home.staff">
+          <a class="btn btn-primary" href="#/manage">Manage lessons</a>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="!$store.home.empty">
+    <div class="home-body">
+      <div class="hero">
+        <p class="eyebrow" x-text="$store.home.eyebrow"></p>
+        <h1>Every lesson,<br /><em>one search away.</em></h1>
+        <p class="lede" x-text="$store.home.lede"></p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" :href="$store.home.lastHref">
+            <span x-text="$store.home.lastLabel"></span>
+            <span class="btn-sub" x-text="$store.home.lastTitle"></span>
+          </a>
+          <button class="btn" type="button" @click="$store.home.focusSearch()">
+            Search the library <kbd>/</kbd>
+          </button>
+          <a class="btn" href="#/manage" x-show="$store.home.staff">Manage lessons</a>
+        </div>
+      </div>
+
+      <div class="stats">
+        <div class="stat"><strong x-text="$store.home.totalLessons"></strong><span>lessons</span></div>
+        <div class="stat"><strong x-text="$store.home.totalPages"></strong><span>PDF pages</span></div>
+        <div class="stat"><strong x-text="$store.home.totalVideos"></strong><span>videos</span></div>
+        <div class="stat">
+          <strong x-text="$store.home.totalTaals"></strong>
+          <span x-text="$store.home.taalLabel"></span>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h2>All lessons</h2>
+        <span class="count" x-text="$store.home.lessonCount"></span>
+      </div>
+      <div class="lesson-cards">
+        <template x-for="lesson in $store.home.lessons" :key="lesson.id">
+          <a class="lesson-card" :href="lesson.href">
+            <span class="card-number" x-text="lesson.number"></span>
+            <span class="card-body">
+              <span class="card-title" x-text="lesson.title"></span>
+              <span class="card-hi" x-show="lesson.titleHi" x-text="lesson.titleHi"></span>
+              <span class="card-meta" x-text="lesson.meta"></span>
+            </span>
+            <span class="card-arrow" aria-hidden="true">→</span>
+          </a>
+        </template>
+      </div>
+    </div>
+  </template>
+</section>

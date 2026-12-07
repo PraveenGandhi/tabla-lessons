@@ -1,0 +1,118 @@
+<section class="admin" x-data x-cloak>
+  <header class="admin-head">
+    <div>
+      <p class="eyebrow">Teacher tools</p>
+      <h1>Lessons</h1>
+      <p class="lede">Link a Google Drive PDF, write the metadata, and publish when it is ready.</p>
+    </div>
+    <button class="btn btn-primary" type="button" data-admin="new">New lesson</button>
+  </header>
+
+  <form id="lessonForm" class="lesson-editor admin-card" :data-id="$store.manage.editor.id" x-show="$store.manage.showEditor">
+    <div class="section-head">
+      <h2 x-text="$store.manage.editing ? 'Edit lesson ' + $store.manage.editor.number : 'New lesson'"></h2>
+      <button class="link-btn" type="button" data-admin="cancel">Cancel</button>
+    </div>
+
+    <div class="form-grid">
+      <label class="form-field"><span>Number</span>
+        <input name="number" type="number" min="0" step="1" required x-model="$store.manage.editor.number" />
+      </label>
+      <label class="form-field"><span>Date</span>
+        <input name="date" type="date" x-model="$store.manage.editor.date" />
+      </label>
+      <label class="form-field span-2"><span>Title</span>
+        <input name="title" type="text" required x-model="$store.manage.editor.title" />
+      </label>
+      <label class="form-field"><span>Hindi title</span>
+        <input name="titleHi" type="text" x-model="$store.manage.editor.titleHi" />
+      </label>
+      <label class="form-field"><span>Taal (comma separated)</span>
+        <input name="taal" type="text" x-model="$store.manage.editor.taal" />
+      </label>
+      <label class="form-field"><span>Topics</span>
+        <input name="topics" type="text" x-model="$store.manage.editor.topics" />
+      </label>
+      <label class="form-field"><span>Tags</span>
+        <input name="tags" type="text" x-model="$store.manage.editor.tags" />
+      </label>
+      <label class="form-field"><span>Search keywords</span>
+        <input name="keywords" type="text" x-model="$store.manage.editor.keywords" />
+      </label>
+      <label class="form-field"><span>Alternate names</span>
+        <input name="aka" type="text" x-model="$store.manage.editor.aka" />
+      </label>
+      <label class="form-field span-2"><span>Summary</span>
+        <textarea name="summary" rows="2" x-model="$store.manage.editor.summary"></textarea>
+      </label>
+      <label class="form-field span-2"><span>Practice notes</span>
+        <textarea name="notes" rows="4" x-model="$store.manage.editor.notes"></textarea>
+      </label>
+      <div class="form-field span-2">
+        <span>Practice text (rich)</span>
+        <div class="rich-editor-shell">
+          <div class="rich-pages-tabs" data-rich-pages></div>
+          <div class="rich-editor" data-rich-editor></div>
+          <div class="rich-pages-actions">
+            <button class="link-btn" type="button" data-rich-add>+ Page</button>
+            <button class="link-btn" type="button" data-rich-remove>− Page</button>
+          </div>
+        </div>
+        <small class="muted">Clean up the extracted text with headings, size, bold, and underline for matras. The original page images remain available in the practice view.</small>
+      </div>
+      <label class="form-field span-2"><span>Google Drive file link</span>
+        <input name="driveUrl" type="url" x-model="$store.manage.editor.driveUrl" placeholder="https://drive.google.com/file/d/FILE_ID/view" />
+        <small class="muted">Upload the PDF to Drive first. Share the file or a per-lesson folder with each student's Google address; this app does not change Drive sharing.</small>
+      </label>
+      <label class="form-field span-2"><span>PDF for search text (optional, not stored)</span>
+        <input name="pdf" type="file" accept="application/pdf" />
+        <small class="muted" x-text="$store.manage.editing ? 'Leave empty to keep the existing page text. Read once with pdf.js to build search, then discarded. The Drive file remains the source.' : 'Read once with pdf.js to build search, then discarded. The Drive file remains the source.'"></small>
+      </label>
+      <label class="form-field span-2"><span>Videos — one per line: <code>Title | URL</code></span>
+        <textarea name="videos" rows="3" placeholder="Practice clip | https://drive.google.com/file/d/FILE_ID/view" x-model="$store.manage.editor.videos"></textarea>
+        <small class="muted">Drive clips are access-controlled by Google sharing, not by this app.</small>
+      </label>
+      <label class="switch span-2"><input name="published" type="checkbox" x-model="$store.manage.editor.published" /> <span>Published</span></label>
+    </div>
+
+    <p id="editorError" class="form-error" hidden></p>
+    <div class="editor-actions">
+      <button class="btn btn-primary" type="submit" x-text="$store.manage.editing ? 'Save lesson' : 'Create lesson'"></button>
+      <button class="btn" type="button" data-admin="cancel">Cancel</button>
+    </div>
+  </form>
+
+  <section class="admin-card">
+    <div class="section-head">
+      <h2>Repository</h2>
+      <span class="count" x-text="$store.manage.count"></span>
+    </div>
+    <template x-if="$store.manage.lessons.length">
+      <div class="manage-list">
+        <template x-for="lesson in $store.manage.lessons" :key="lesson.id">
+          <article class="manage-row">
+            <span class="manage-num" x-text="lesson.number"></span>
+            <span class="manage-main">
+              <strong x-text="lesson.title"></strong>
+              <small>
+                <span x-show="lesson.draft" class="draft-badge">draft</span>
+                <span x-show="!lesson.draft">published</span>
+                · <span x-text="lesson.pageLabel"></span>
+                · <span x-text="lesson.driveLabel"></span>
+                · <span x-text="lesson.videoLabel"></span>
+              </small>
+            </span>
+            <span class="manage-actions">
+              <button class="link-btn" type="button" data-admin="edit" :data-id="lesson.id">Edit</button>
+              <button class="link-btn" type="button" data-admin="publish" :data-id="lesson.id" x-text="lesson.publishLabel"></button>
+              <button class="link-btn danger" type="button" data-admin="delete" :data-id="lesson.id">Delete</button>
+            </span>
+          </article>
+        </template>
+      </div>
+    </template>
+    <template x-if="!$store.manage.lessons.length">
+      <p class="muted empty-admin">No lessons yet. Create the first one.</p>
+    </template>
+  </section>
+</section>

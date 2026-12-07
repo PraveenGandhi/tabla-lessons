@@ -87,6 +87,15 @@ for (const lesson of library.lessons) {
   await Promise.all(legacyChunks.map((doc) => doc.delete()));
   await ref.collection('pdfData').doc('main').delete();
 
+  const pages =
+    args['refresh-pages'] === 'true' || !Array.isArray(current.pages) || !current.pages.length
+      ? lesson.pages
+      : current.pages;
+  const practicePages =
+    args['refresh-pages'] === 'true' || !Array.isArray(current.practicePages)
+      ? (lesson.practicePages ?? [])
+      : current.practicePages;
+
   const data = {
     number: lesson.number,
     title: lesson.title,
@@ -101,15 +110,45 @@ for (const lesson of library.lessons) {
     notes: lesson.notes ?? '',
     published: existing.exists ? current.published === true : true,
     pageCount: lesson.pageCount,
-    pages: lesson.pages,
+    pages,
+    practicePages,
     driveUrl,
     videos,
     updatedAt: Timestamp.now(),
   };
 
   await ref.set(data);
+
+  // Full-page images for the practice view.
+  const lessonDir = path.join('public', 'lessons', lesson.id);
+  const pageFiles = fs.existsSync(lessonDir)
+    ? fs
+        .readdirSync(lessonDir)
+        .filter((file) => /^page-\d+\.png$/i.test(file))
+        .sort((a, b) => Number(a.match(/(\d+)/)[1]) - Number(b.match(/(\d+)/)[1]))
+    : [];
+
+  const existingPageImages = await ref.collection('pageImages').listDocuments();
+  await Promise.all(existingPageImages.map((doc) => doc.delete()));
+
+  for (let i = 0; i < pageFiles.length; i += 20) {
+    const batch = db.batch();
+    pageFiles.slice(i, i + 20).forEach((file, offset) => {
+      const n = i + offset + 1;
+      const data = fs.readFileSync(path.join(lessonDir, file)).toString('base64');
+      batch.set(ref.collection('pageImages').doc(String(n).padStart(4, '0')), {
+        n,
+        mime: 'image/png',
+        data,
+      });
+    });
+    await batch.commit();
+  }
+
   console.log(
-    `seeded lesson ${lesson.id}` + (driveUrl ? '' : ' (no driveUrl: add it in #/manage)'),
+    `seeded lesson ${lesson.id}` +
+      (driveUrl ? '' : ' (no driveUrl: add it in #/manage)') +
+      (pageFiles.length ? ` + ${pageFiles.length} page image(s)` : ''),
   );
 }
 

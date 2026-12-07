@@ -79,6 +79,12 @@ export function buildIndex({ quiet = false } = {}) {
     const { pages, cached } = extractPages(path.join(dir, pdfName), id);
     if (!cached) extracted++;
 
+    const pageImages = fs
+      .readdirSync(dir)
+      .filter((file) => /^page-\d+\.png$/i.test(file))
+      .sort((a, b) => Number(a.match(/(\d+)/)[1]) - Number(b.match(/(\d+)/)[1]))
+      .map((file) => `lessons/${id}/${file}`);
+
     const listed = (Array.isArray(meta.videos) ? meta.videos : []).map((v) =>
       typeof v === 'string' ? { title: '', file: v } : v,
     );
@@ -112,6 +118,7 @@ export function buildIndex({ quiet = false } = {}) {
       pdf: `lessons/${id}/${pdfName}`,
       pageCount: pages.length,
       pages,
+      pageImages,
       videos,
     };
     for (const key of REQUIRED) base[key] = asArray(base[key]);

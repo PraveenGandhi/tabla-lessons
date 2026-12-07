@@ -1,0 +1,96 @@
+<article class="lesson" x-data x-cloak>
+  <nav class="crumbs" aria-label="Breadcrumb">
+    <a href="#/">All lessons</a><span aria-hidden="true">/</span><span x-text="$store.lesson.crumb"></span>
+  </nav>
+
+  <header class="lesson-head">
+    <div class="lesson-kicker">
+      <span x-text="$store.lesson.kicker"></span>
+      <span class="draft-badge" x-show="$store.lesson.draft">draft</span>
+    </div>
+    <h1>
+      <span x-text="$store.lesson.title"></span>
+      <span class="title-hi" x-show="$store.lesson.titleHi" x-text="$store.lesson.titleHi"></span>
+    </h1>
+    <p class="summary" x-show="$store.lesson.summary" x-text="$store.lesson.summary"></p>
+    <div class="chips" x-show="$store.lesson.chips.length">
+      <template x-for="chip in $store.lesson.chips" :key="chip.label + chip.className">
+        <span :class="chip.className" x-text="chip.label"></span>
+      </template>
+    </div>
+    <div class="lesson-tools">
+      <button class="btn practice-open" type="button" @click="$store.lesson.openPractice()">
+        <span>Practice view</span>
+        <span class="btn-sub">All pages, full screen</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="lesson-grid">
+    <div class="lesson-primary">
+      <div id="pdfHost" class="pdf-host" x-show="!$store.lesson.isFirebase"></div>
+      <div x-show="$store.lesson.isFirebase" x-html="$store.lesson.driveHtml"></div>
+
+      <section class="videos" x-show="$store.lesson.hasVideos">
+        <div class="section-head">
+          <h2>Videos</h2>
+          <span class="count" x-text="$store.lesson.videoCount"></span>
+        </div>
+        <p class="video-note" x-show="$store.lesson.hasDriveVideo">
+          Drive clips are visible only to the Google accounts they are shared with.
+        </p>
+        <div class="video-grid">
+          <template x-for="video in $store.lesson.videos" :key="video.title">
+            <figure class="video-card">
+              <div class="video-frame" x-html="video.frame"></div>
+              <figcaption x-text="video.title"></figcaption>
+            </figure>
+          </template>
+        </div>
+      </section>
+    </div>
+
+    <aside class="rail">
+      <section class="rail-card" x-show="$store.lesson.topics.length">
+        <h2>In this lesson</h2>
+        <ul class="topic-list">
+          <template x-for="topic in $store.lesson.topics" :key="topic">
+            <li x-text="topic"></li>
+          </template>
+        </ul>
+      </section>
+      <section class="rail-card" x-show="$store.lesson.notes">
+        <h2>Practice notes</h2>
+        <p class="notes" x-text="$store.lesson.notes"></p>
+      </section>
+      <section class="rail-card" x-show="$store.lesson.related.length">
+        <h2 x-text="$store.lesson.relatedTitle"></h2>
+        <ul class="related-list">
+          <template x-for="item in $store.lesson.related" :key="item.href">
+            <li>
+              <a :href="item.href">
+                <span class="related-num" x-text="item.number"></span>
+                <span x-text="item.title"></span>
+              </a>
+            </li>
+          </template>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <nav class="lesson-pager" aria-label="Lesson navigation">
+    <template x-if="$store.lesson.previous">
+      <a class="pager-link pager-prev" :href="$store.lesson.previous.href">
+        <span>← Previous</span><strong x-text="$store.lesson.previous.title"></strong>
+      </a>
+    </template>
+    <template x-if="!$store.lesson.previous"><span></span></template>
+    <template x-if="$store.lesson.next">
+      <a class="pager-link pager-next" :href="$store.lesson.next.href">
+        <span>Next →</span><strong x-text="$store.lesson.next.title"></strong>
+      </a>
+    </template>
+    <template x-if="!$store.lesson.next"><span></span></template>
+  </nav>
+</article>

@@ -1,0 +1,9 @@
+<section class="home" x-data x-cloak>
+  <div class="error-card">
+    <h1 x-text="$store.message.title"></h1>
+    <p x-text="$store.message.body"></p>
+    <p x-show="$store.message.back">
+      <a class="link-btn" href="#/">Back to the library</a>
+    </p>
+  </div>
+</section>

@@ -1,0 +1,81 @@
+<section class="admin" x-data x-cloak>
+  <header class="admin-head">
+    <div>
+      <p class="eyebrow">Admin</p>
+      <h1>People</h1>
+      <p class="lede">Approve new students, set how far they can read, and manage roles.</p>
+    </div>
+    <div class="head-actions">
+      <button class="btn" type="button" data-admin="sharing">Drive sharing ↗</button>
+      <button class="btn" type="button" data-admin="refresh">Refresh</button>
+    </div>
+  </header>
+
+  <section class="admin-card">
+    <div class="section-head">
+      <h2>Pending approvals</h2>
+      <span class="count" x-text="$store.people.pendingCount"></span>
+    </div>
+    <template x-if="$store.people.pending.length">
+      <div class="pending-list">
+        <template x-for="user in $store.people.pending" :key="user.uid">
+          <article class="pending-card">
+            <div>
+              <strong x-text="user.name"></strong>
+              <p class="muted" x-text="user.email"></p>
+            </div>
+            <div class="pending-actions">
+              <button class="btn btn-primary" type="button" data-admin="approve" :data-uid="user.uid" :data-default="$store.people.defaultAccess">Approve</button>
+              <button class="btn" type="button" data-admin="reject" :data-uid="user.uid">Reject</button>
+            </div>
+          </article>
+        </template>
+      </div>
+    </template>
+    <template x-if="!$store.people.pending.length">
+      <p class="muted empty-admin">No pending requests.</p>
+    </template>
+  </section>
+
+  <section class="admin-card">
+    <div class="section-head">
+      <h2>All accounts</h2>
+      <span class="count" x-text="$store.people.accountCount"></span>
+    </div>
+    <div class="people-table">
+      <div class="people-row people-head">
+        <span>Account</span><span>Role</span><span>Status</span><span>Access</span><span></span>
+      </div>
+      <template x-for="user in $store.people.users" :key="user.uid">
+        <div class="people-row" :class="{ 'is-self': user.self }">
+          <span class="people-id">
+            <strong x-text="user.name"></strong>
+            <small x-text="user.email"></small>
+          </span>
+          <span>
+            <select class="role-select" data-admin="role" :data-uid="user.uid" :disabled="user.self" :aria-label="'Role for ' + user.email">
+              <template x-for="option in user.roleOptions" :key="option.value">
+                <option :value="option.value" :selected="user.role === option.value" x-text="option.label"></option>
+              </template>
+            </select>
+          </span>
+          <span><span :class="user.statusClass" x-text="user.statusLabel"></span></span>
+          <span class="access-cell" x-text="user.accessLabel"></span>
+          <span class="row-actions">
+            <button class="link-btn" type="button" data-admin="access" :data-uid="user.uid" :data-default="user.maxLesson">Set access</button>
+            <template x-if="!user.self">
+              <span>
+                <template x-if="user.status === 'active'">
+                  <button class="link-btn danger" type="button" data-admin="suspend" :data-uid="user.uid">Suspend</button>
+                </template>
+                <template x-if="user.status !== 'active'">
+                  <button class="link-btn" type="button" data-admin="activate" :data-uid="user.uid">Activate</button>
+                </template>
+              </span>
+            </template>
+          </span>
+        </div>
+      </template>
+    </div>
+  </section>
+</section>

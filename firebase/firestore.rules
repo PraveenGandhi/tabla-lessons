@@ -17,6 +17,9 @@ service cloud.firestore {
     function maxLesson() {
       return profile().access.maxLesson;
     }
+    function lessonDoc(lessonId) {
+      return get(/databases/$(database)/documents/lessons/$(lessonId)).data;
+    }
     function lessonReadable(data) {
       return staff() || (active()
         && data.published == true
@@ -54,6 +57,14 @@ service cloud.firestore {
       allow create, update: if staff()
         && request.resource.data.number is int
         && request.resource.data.number >= 0;
+      allow delete: if staff();
+    }
+
+    match /lessons/{lessonId}/pageImages/{pageId} {
+      allow read: if lessonReadable(lessonDoc(lessonId));
+      allow create, update: if staff()
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 950000;
       allow delete: if staff();
     }
 

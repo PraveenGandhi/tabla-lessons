@@ -1,0 +1,48 @@
+<div class="sidebar-scroll">
+  <div id="staffNav" class="staff-nav" x-show="$store.chrome.staffLinks.length">
+    <template x-for="link in $store.chrome.staffLinks" :key="link.href">
+      <a :href="link.href" :class="{ 'is-active': link.active }" x-text="link.label"></a>
+    </template>
+  </div>
+
+  <div id="filters" class="filters">
+    <label class="filter-select">
+      <span>Taal</span>
+      <select id="taalFilter" @change="$store.chrome.setTaal($event.target.value)">
+        <option value="" :selected="$store.chrome.taal === ''">All taals</option>
+        <template x-for="name in $store.chrome.taals" :key="name">
+          <option :value="name" :selected="$store.chrome.taal === name" x-text="name"></option>
+        </template>
+      </select>
+    </label>
+    <label class="switch">
+      <input type="checkbox" id="videosOnly" :checked="$store.chrome.videosOnly" @change="$store.chrome.setVideos($event.target.checked)" />
+      <span>Only with video</span>
+    </label>
+  </div>
+
+  <div class="sidebar-label">
+    <span>Lessons</span>
+    <span id="lessonCount" class="count" x-text="$store.chrome.lessonCount"></span>
+  </div>
+
+  <nav id="lessonList" class="lesson-list">
+    <p class="empty-side" x-show="!$store.chrome.lessons.length" x-text="$store.chrome.empty"></p>
+    <template x-for="lesson in $store.chrome.lessons" :key="lesson.id">
+      <a class="lesson-item" :class="{ 'is-active': lesson.active }" :href="lesson.href">
+        <span class="item-number" x-text="lesson.number"></span>
+        <span class="item-text">
+          <span class="item-title" x-text="lesson.title"></span>
+          <span class="item-meta" x-text="lesson.meta"></span>
+        </span>
+        <span class="draft-badge" x-show="lesson.draft">draft</span>
+        <span class="item-video" x-show="lesson.hasVideo" title="Has video" aria-label="Has video">▶</span>
+      </a>
+    </template>
+  </nav>
+</div>
+
+<div id="sidebarFoot" class="sidebar-foot">
+  <span x-text="$store.chrome.footerCounts"></span>
+  <span class="foot-muted" x-show="$store.chrome.footerMuted" x-text="$store.chrome.footerMuted"></span>
+</div>

@@ -1,0 +1,45 @@
+<section class="results" x-data x-cloak>
+  <p class="eyebrow">Search</p>
+  <h1 class="results-title" x-text="$store.results.title"></h1>
+  <p class="lede" x-text="$store.results.summary"></p>
+
+  <template x-if="$store.results.hits.length">
+    <ol class="result-list">
+      <template x-for="hit in $store.results.hits" :key="hit.id">
+        <li class="result-card">
+          <a class="result-head" :href="hit.href">
+            <span class="result-num" x-text="hit.number"></span>
+            <span class="result-title">
+              <span x-text="hit.title"></span>
+              <span class="result-hi" x-show="hit.titleHi" x-text="hit.titleHi"></span>
+            </span>
+            <span class="result-meta" x-text="hit.meta"></span>
+          </a>
+          <template x-if="hit.pages.length">
+            <div class="result-pages">
+              <template x-for="page in hit.pages" :key="page.page">
+                <a class="page-hit" :href="page.href">
+                  <span class="page-chip" x-text="page.label"></span>
+                  <span class="snippet" x-html="page.html"></span>
+                </a>
+              </template>
+            </div>
+          </template>
+          <p class="result-note" x-show="!hit.pages.length">Matched in the lesson title or notes.</p>
+        </li>
+      </template>
+    </ol>
+  </template>
+
+  <template x-if="!$store.results.hits.length">
+    <div class="empty-results">
+      <p>Nothing matched. Try a shorter word, another spelling, or a taal name.</p>
+      <p class="muted">
+        Examples:
+        <button type="button" class="link-btn" data-query="Kehrwa">Kehrwa</button>,
+        <button type="button" class="link-btn" data-query="तुकड़ा">तुकड़ा</button>,
+        <button type="button" class="link-btn" data-query="tihai">tihai</button>.
+      </p>
+    </div>
+  </template>
+</section>

@@ -36,6 +36,9 @@ export interface Lesson {
   pdf: string;
   pageCount: number;
   pages: string[];
+  pageImages?: string[];
+  /** Rich HTML per practice page, edited in Manage. */
+  practicePages?: string[];
   videos: Video[];
   source?: 'static' | 'firebase';
   published?: boolean;
