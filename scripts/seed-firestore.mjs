@@ -64,9 +64,23 @@ const driveLinks = fs.existsSync('drive-links.json')
 let missingLinks = 0;
 
 for (const lesson of library.lessons) {
-  const driveUrl = String(driveLinks[lesson.id] ?? lesson.driveUrl ?? '').trim();
-  if (!driveUrl) missingLinks++;
   const ref = db.collection('lessons').doc(lesson.id);
+  const existing = await ref.get();
+  const current = existing.exists ? existing.data() : {};
+
+  // Never clear a Drive link or videos added in the admin UI by re-running the seed.
+  const localDrive = String(driveLinks[lesson.id] ?? lesson.driveUrl ?? '').trim();
+  const driveUrl = localDrive || String(current.driveUrl ?? '').trim();
+  if (!driveUrl) missingLinks++;
+
+  const localVideos = (lesson.videos ?? [])
+    .filter((video) => /^https?:/i.test(video.src))
+    .map((video) => ({
+      title: video.title,
+      src: video.src,
+      kind: video.kind ?? 'url',
+    }));
+  const videos = localVideos.length ? localVideos : (current.videos ?? []);
 
   // Remove data from the earlier Firestore-PDF design if it exists.
   const legacyChunks = await ref.collection('pdfChunks').listDocuments();
@@ -85,17 +99,11 @@ for (const lesson of library.lessons) {
     aka: lesson.aka ?? [],
     summary: lesson.summary ?? '',
     notes: lesson.notes ?? '',
-    published: true,
+    published: existing.exists ? current.published === true : true,
     pageCount: lesson.pageCount,
     pages: lesson.pages,
     driveUrl,
-    videos: (lesson.videos ?? [])
-      .filter((video) => /^https?:/i.test(video.src))
-      .map((video) => ({
-        title: video.title,
-        src: video.src,
-        kind: video.kind ?? 'url',
-      })),
+    videos,
     updatedAt: Timestamp.now(),
   };
 
