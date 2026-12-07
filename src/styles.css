@@ -1551,6 +1551,10 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .video-frame {
+    aspect-ratio: 4 / 3;
+  }
+
   .viewer-bar {
     gap: 6px 8px;
     top: var(--topbar-h);
@@ -2113,8 +2117,8 @@ code {
 
 @media (max-width: 620px) {
   .drive-frame {
-    min-height: 60vh;
-    aspect-ratio: auto;
+    min-height: 0;
+    aspect-ratio: 1 / 1.3;
   }
 }
 
