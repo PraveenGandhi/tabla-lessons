@@ -1,4 +1,5 @@
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
 import {
   GoogleAuthProvider,
   connectAuthEmulator,
@@ -21,7 +22,7 @@ import {
   setDoc,
   type Firestore,
 } from 'firebase/firestore';
-import { loadFirebaseConfig } from './config';
+import { loadFirebaseConfig, type FirebaseWebConfig } from './config';
 import type { Profile, Role, UserStatus } from './types';
 
 export interface FirebaseSession {
@@ -125,6 +126,25 @@ function statusMessage(profile: Profile): string {
   return `This registration was not approved. Contact your teacher if this is a mistake.`;
 }
 
+function initializeAppCheckFor(app: FirebaseApp, config: FirebaseWebConfig): AppCheck | null {
+  const siteKey = config.appCheckSiteKey?.trim();
+  if (!siteKey) return null;
+
+  // App Check's production reCAPTCHA provider rejects localhost. Use a
+  // registered debug token in development and keep it out of production builds.
+  if (import.meta.env.DEV) {
+    const debugToken = (import.meta.env.VITE_APPCHECK_DEBUG_TOKEN as string | undefined)?.trim();
+    if (!debugToken) return null;
+    (globalThis as typeof globalThis & { FIREBASE_APPCHECK_DEBUG_TOKEN?: string }).FIREBASE_APPCHECK_DEBUG_TOKEN =
+      debugToken;
+  }
+
+  return initializeAppCheck(app, {
+    provider: new ReCaptchaEnterpriseProvider(siteKey),
+    isTokenAutoRefreshEnabled: true,
+  });
+}
+
 export async function startFirebase(): Promise<FirebaseSession | null> {
   const config = await loadFirebaseConfig();
   if (!config) return null;
@@ -132,6 +152,7 @@ export async function startFirebase(): Promise<FirebaseSession | null> {
   showGate({ text: 'Checking sign-in…' });
 
   const app = getApps()[0] ?? initializeApp(config);
+  initializeAppCheckFor(app, config);
   const auth = getAuth(app);
   const db = getFirestore(app);
   if (config.useEmulators) connectEmulators(auth, db);

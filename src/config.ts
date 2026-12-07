@@ -5,6 +5,8 @@ export interface FirebaseWebConfig {
   storageBucket?: string;
   messagingSenderId?: string;
   appId?: string;
+  /** reCAPTCHA Enterprise site key registered with Firebase App Check. */
+  appCheckSiteKey?: string;
   /** Connect Auth and Firestore to the local emulators. */
   useEmulators?: boolean;
 }

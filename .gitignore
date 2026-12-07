@@ -18,5 +18,7 @@ public/data/
 # local admin secrets
 .env
 .env.local
+.env.development.local
 server/.env
 server/.env.local
+.env.development.local
