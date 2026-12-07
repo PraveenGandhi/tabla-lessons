@@ -1180,6 +1180,18 @@ code {
   display: block;
 }
 
+/* The mobile workaround scales a 2x iframe down. Do not carry that transform
+   into the browser's fullscreen player, or Drive's controls render at 2x. */
+.video-frame iframe:fullscreen,
+.video-frame iframe:-webkit-full-screen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  transform: none;
+}
+
 .video-card figcaption {
   padding: 8px 11px 9px;
   color: var(--ink-soft);
