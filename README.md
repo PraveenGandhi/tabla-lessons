@@ -31,9 +31,26 @@ generated `public/data/`) from git. Keep a copy outside the repo or in Drive.
 
 ## Adding lessons to the static library
 
-```bash
-npm run import -- ~/Downloads/00*.pdf
+Use a numeric source convention:
+
 ```
+0001.pdf
+0001-1.mp4
+0001-2.mp4
+0002.pdf
+0002-1.mp4
+```
+
+The importer attaches videos by the **leading four-digit number only**, so `0001-2.mp4` belongs to
+lesson 1 and `0002-1.mp4` belongs to lesson 2. Titles and metadata live in `meta.json`; filenames
+stay numeric.
+
+```bash
+npm run import -- ~/Downloads/lessons/*.pdf
+```
+
+After importing, `node scripts/enrich-meta.mjs` can fill missing `taal`, `topics`, and `summary`
+from the PDF text without overwriting existing metadata.
 
 - reads the lesson number from `0027 - …pdf`, `Lesson #27.pdf`, or `27.pdf`
 - copies the PDF to `public/lessons/0027/lesson.pdf`

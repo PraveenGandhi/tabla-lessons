@@ -31,10 +31,22 @@ export function parseNumber(text) {
 
 /** Human title from a filename, used only when meta.json has none. */
 export function titleFromFile(file) {
-  let t = path.basename(file, path.extname(file));
-  t = t.replace(/^\s*\d{1,4}\s*[-–—.]?\s*/, '');
-  t = t.replace(/^tabla\s+lesson\s*#?\s*\d+\s*[-–—]?\s*/i, '');
-  return t.trim() || path.basename(file, path.extname(file));
+  const base = path.basename(file, path.extname(file));
+  const number = parseNumber(base);
+  let t = base
+    .replace(/_?KulPrashMusic/gi, '')
+    .replace(/^\s*\d{1,4}\s*[-–—.]?\s*/, '')
+    .trim();
+
+  if (number) {
+    t = t
+      .replace(new RegExp(`^.*?lessons?\\s*#?\\s*${number}\\s*[-–—]?\\s*`, 'i'), '')
+      .replace(/^[\s_\-–—]+/, '')
+      .trim();
+    if (!t || !/[A-Za-z\u0900-\u097F]/.test(t)) return `Tabla Lesson ${number}`;
+  }
+
+  return t || (number ? `Tabla Lesson ${number}` : base);
 }
 
 export function slugify(text) {

@@ -22,6 +22,15 @@ function asArray(value) {
   return [];
 }
 
+function videoLabel(file) {
+  let t = path.basename(file, path.extname(file));
+  t = t.replace(/^\s*\d{1,4}\s*[-–—._]?\s*/, '');
+  const suffix = t.match(/^(\d+)$/);
+  if (suffix) return `Video ${suffix[1]}`;
+  t = t.replace(/^[_\-–—\s]+/, '').trim();
+  return t || 'Video';
+}
+
 function firstPdf(dir) {
   return fs
     .readdirSync(dir)
@@ -83,10 +92,7 @@ export function buildIndex({ quiet = false } = {}) {
         return { title: v.title || path.basename(file, path.extname(file)), src: `lessons/${id}/${file}` };
       }),
       ...discovered.map((file) => ({
-        title: path
-          .basename(file, path.extname(file))
-          .replace(/^\s*\d{1,4}\s*[-–—.]?\s*/, '')
-          .trim() || path.basename(file, path.extname(file)),
+        title: videoLabel(file),
         src: `lessons/${id}/${file}`,
       })),
     ];

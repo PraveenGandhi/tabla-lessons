@@ -128,18 +128,15 @@ function run() {
 
     // Auto-attach sibling videos named with the same lesson number.
     const srcDir = path.dirname(src);
-    const stem = path.basename(src, path.extname(src));
     for (const sibling of fs.readdirSync(srcDir)) {
       const ext = path.extname(sibling).toLowerCase();
       if (!VIDEO_EXT.has(ext)) continue;
       const siblingPath = path.join(srcDir, sibling);
       if (!fs.statSync(siblingPath).isFile()) continue;
-      const sameNumber =
-        sibling.startsWith(id) ||
-        sibling.includes(`#${number}`) ||
-        (number && new RegExp(`(^|\\D)0*${number}(\\D|$)`).test(sibling));
-      const sameStem = stem !== '' && sibling.toLowerCase().startsWith(stem.toLowerCase());
-      if (!sameNumber && !sameStem) continue;
+      // Only the leading lesson number counts. Never match digits in suffixes
+      // like "-1" or the "4" in ".mp4".
+      const leading = sibling.match(/^(\d{1,4})(?:\D|$)/)?.[1];
+      if (!leading || padId(Number(leading)) !== id) continue;
       if (usedVideos.has(sibling)) continue;
       copyVideo(siblingPath, dir, usedVideos);
       console.log(`  + video ${sibling}`);
